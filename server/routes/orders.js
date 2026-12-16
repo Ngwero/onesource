@@ -12,6 +12,7 @@ import {
   claimStockForOrder,
   markHoldConverted,
   rollbackClaimedStock,
+  releaseStock,
 } from "../lib/stockReservation.js";
 import {
   readIdempotencyKey,
@@ -28,6 +29,9 @@ import {
 } from "../lib/mail.js";
 
 import { createOrderAccessToken, verifyOrderAccessToken } from "../lib/orderAccess.js";
+import { env } from "../lib/env.js";
+import { PesapalError } from "../lib/pesapal.js";
+import { startPesapalCheckout } from "../lib/pesapalOrders.js";
 import { getMembershipTier } from "../lib/membershipService.js";
 import { isFeatureEnabled } from "../lib/featureFlags.js";
 import { dealPriceMap } from "../lib/dealsService.js";
@@ -265,6 +269,11 @@ export function createOrdersRouter({ getDb = requireSupabase } = {}) {
         });
       }
 
+      const paymentMethod = parsed.contact.paymentMethod || "cod";
+      if (paymentMethod === "pesapal" && !parsed.contact.phone) {
+        return res.status(400).json({ error: "A phone number is required for Pesapal." });
+      }
+
       const reservationId =
         String(req.body?.reservationId ?? req.body?.reservation_id ?? "").trim() ||
         null;
@@ -296,27 +305,53 @@ export function createOrdersRouter({ getDb = requireSupabase } = {}) {
         throw itemsErr;
       }
 
+      const reservedSnapshot = claim.reserved;
+      const claimVia = claim.via;
       if (claim.consumedHold && claim.reservationId) {
         await markHoldConverted(db, claim.reservationId, order.id);
       }
       claim = null;
 
-      const { data: fullOrder, error: fetchErr } = await db
-        .from("orders")
-        .select(ORDER_SELECT)
-        .eq("id", order.id)
-        .single();
+      let payment = null;
+      if (paymentMethod === "pesapal") {
+        try {
+          payment = await startPesapalCheckout(
+            db,
+            { ...orderRow, id: order.id },
+            { shopUrl: env.shopUrl }
+          );
+        } catch (payErr) {
+          await db.from("orders").delete().eq("id", order.id).then(() => {}, (deleteErr) => {
+            console.error("[orders] pesapal rollback delete failed:", deleteErr.message);
+          });
+          await releaseStock(db, reservedSnapshot, { via: claimVia }).catch((releaseErr) => {
+            console.error("[orders] pesapal stock release failed:", releaseErr.message);
+          });
+          const status = payErr instanceof PesapalError ? payErr.status : 502;
+          return res.status(status).json({
+            error: payErr.message || "Could not start Pesapal checkout",
+          });
+        }
+      }
 
-      if (!fetchErr && fullOrder) {
-        sendOrderPlacedEmail(decorateOrder(fullOrder))
-          .then((r) => {
-            if (r?.sent) console.log(`[orders] placed email sent → ${fullOrder.email}`);
-          })
-          .catch((e) => console.error("[orders] placed email failed:", e.message));
+      if (paymentMethod !== "pesapal") {
+        const { data: fullOrder, error: fetchErr } = await db
+          .from("orders")
+          .select(ORDER_SELECT)
+          .eq("id", order.id)
+          .single();
+        if (!fetchErr && fullOrder) {
+          sendOrderPlacedEmail(decorateOrder(fullOrder))
+            .then((r) => {
+              if (r?.sent) console.log(`[orders] placed email sent → ${fullOrder.email}`);
+            })
+            .catch((e) => console.error("[orders] placed email failed:", e.message));
+        }
       }
 
       const body = {
         order: decorateOrder({ ...order, ...orderRow, order_items: itemRows }),
+        ...(payment ? { payment } : {}),
         ...(!req.auth ? { accessToken: createOrderAccessToken(order.id) } : {}),
       };
       if (idempotencyKey) {

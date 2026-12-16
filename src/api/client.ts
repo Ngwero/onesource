@@ -4,7 +4,7 @@ import type { Product } from "../types/product";
 import type { Category } from "../types/product";
 import type { HeroSlide } from "../types/hero";
 import type { KitchenCollage } from "../types/kitchenCollage";
-import type { CreateOrderPayload, Order } from "../types/order";
+import type { CreateOrderPayload, CreatedOrder, Order } from "../types/order";
 import { isExportCatalogueProduct } from "../utils/exportOrder";
 
 const API_BASE = import.meta.env.VITE_API_URL || "/api";
@@ -433,7 +433,73 @@ export async function releaseCheckoutReservation(reservationId: string): Promise
   }).catch(() => undefined);
 }
 
-export async function createOrder(payload: CreateOrderPayload): Promise<Order> {
+export async function fetchPaymentConfig(): Promise<{ pesapal: boolean; pesapalMode: string | null }> {
+  const res = await fetch(`${API_BASE}/payments/config`);
+  if (!res.ok) return { pesapal: false, pesapalMode: null };
+  const data = await res.json().catch(() => ({}));
+  return {
+    pesapal: Boolean(data.pesapal),
+    pesapalMode: typeof data.pesapalMode === "string" ? data.pesapalMode : null,
+  };
+}
+
+export type MedConnectClinician = { id: string; name: string; licence: string };
+export type MedConnectPharmacy = {
+  id: string;
+  name: string;
+  address: string;
+  licence: string;
+  distanceKm: number;
+};
+
+export async function fetchCertifiedClinicians(): Promise<MedConnectClinician[]> {
+  const res = await fetch(`${API_BASE}/medconnect/clinicians`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || i18n.t("pharmacy.medconnect.failed"));
+  return (data.clinicians ?? []) as MedConnectClinician[];
+}
+
+export async function fetchNearbyPharmacies(latitude: number, longitude: number): Promise<MedConnectPharmacy[]> {
+  const qs = new URLSearchParams({ lat: String(latitude), lng: String(longitude) });
+  const res = await fetch(`${API_BASE}/medconnect/pharmacies/nearby?${qs}`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || i18n.t("pharmacy.medconnect.failed"));
+  return (data.pharmacies ?? []) as MedConnectPharmacy[];
+}
+
+export async function submitMedConnectRequest(body: {
+  patientName: string;
+  phone: string;
+  addressLine: string;
+  fulfilment: "delivery" | "pickup";
+  clinicianId: string;
+  pharmacyId: string;
+  prescription: string;
+  consent: boolean;
+}): Promise<{ id: string; reference: string; status: string }> {
+  const res = await fetch(`${API_BASE}/medconnect/requests`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || i18n.t("pharmacy.medconnect.failed"));
+  return data as { id: string; reference: string; status: string };
+}
+
+export async function syncPesapalStatus(
+  orderTrackingId: string,
+  merchantReference?: string
+): Promise<{ status: string; orderId: string | null }> {
+  const qs = new URLSearchParams({ orderTrackingId });
+  if (merchantReference) qs.set("orderMerchantReference", merchantReference);
+  const res = await fetch(`${API_BASE}/payments/pesapal/status?${qs}`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || i18n.t("checkout.pesapalStatusFailed"));
+  return { status: String(data.status || "pending"), orderId: data.orderId ?? null };
+}
+
+export async function createOrder(payload: CreateOrderPayload): Promise<CreatedOrder> {
   const idempotencyKey = payload.idempotencyKey || newIdempotencyKey();
   const headers = await orderHeaders();
   headers["Idempotency-Key"] = idempotencyKey;
@@ -448,7 +514,10 @@ export async function createOrder(payload: CreateOrderPayload): Promise<Order> {
     guestOrderTokens.set(data.order.id, data.accessToken);
     try { sessionStorage.setItem(`order-access:${data.order.id}`, data.accessToken); } catch { /* memory fallback */ }
   }
-  return data.order as Order;
+  return {
+    order: data.order as Order,
+    payment: data.payment?.redirectUrl ? data.payment : undefined,
+  };
 }
 
 export async function fetchOrders(userId: string): Promise<Order[]> {

@@ -128,6 +128,17 @@ import * as returnsService from "../lib/returnsService.js";
 import * as supportChat from "../lib/supportChatService.js";
 import * as sellersService from "../lib/sellersService.js";
 import { requireSupabase as requireDb } from "../lib/supabase.js";
+import { buildIntegrationsDashboard } from "../data/integrationsDashboard.js";
+
+/** Technology Dashboard — Banks & Utilities (status tracking only). */
+router.get("/integrations", (_req, res) => {
+  try {
+    const payload = buildIntegrationsDashboard();
+    res.set("Cache-Control", "no-store").json(payload);
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message || "Failed to build integrations dashboard" });
+  }
+});
 
 /** ADMIN SURFACE: list return requests (FEATURE_RETURNS). */
 router.get("/returns", async (req, res) => {

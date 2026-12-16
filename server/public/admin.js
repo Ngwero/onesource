@@ -369,8 +369,10 @@ const viewTitles = {
   orders: "Orders",
   support: "Support chat",
   suppliers: "Suppliers",
+  medconnect: "MedConnect",
   packaging: "Packaging",
   customers: "Customers",
+  integrations: "Integrations",
   settings: "Settings",
 };
 
@@ -386,9 +388,11 @@ const viewBreadcrumbs = {
   "kitchen-collage": ["Home", "Storefront", "Kitchen collage"],
   notifications: ["Home", "Storefront", "Notifications"],
   suppliers: ["Home", "Marketplace", "Suppliers"],
+  medconnect: ["Home", "Marketplace", "MedConnect"],
   orders: ["Home", "Sales", "Orders"],
   support: ["Home", "Sales", "Support chat"],
   customers: ["Home", "Sales", "Customers"],
+  integrations: ["Home", "System", "Integrations"],
   settings: ["Home", "System", "Settings"],
 };
 
@@ -3272,6 +3276,129 @@ function renderCustomers() {
           .join("");
 }
 
+const STATUS_LABELS = {
+  completed: "Completed",
+  in_progress: "In progress",
+  at_risk: "At risk",
+  not_started: "Not started",
+};
+
+let integrationsCache = null;
+
+function statusChip(status) {
+  const key = STATUS_LABELS[status] ? status : "not_started";
+  return `<span class="tech-status ${key}">${escapeHtml(STATUS_LABELS[key])}</span>`;
+}
+
+function renderIntegrationsDash(data) {
+  const root = $("integrationsDash");
+  if (!root || !data) return;
+  const sc = data.scorecard || {};
+  const live = sc.integrationsLive || { live: sc.completed ?? 0, total: sc.total ?? 0 };
+  const otherRows = (data.otherIntegrations || [])
+    .map(
+      (r) => `<tr>
+      <td class="tech-dash-name">${escapeHtml(r.name || "—")}</td>
+      <td>${escapeHtml(r.owner || "—")}</td>
+      <td>${statusChip(r.status)}</td>
+      <td>${escapeHtml(r.weeklyProgress || "—")}</td>
+      <td>${escapeHtml(r.dependency || "—")}</td>
+      <td>${escapeHtml(r.nextStep || "—")}</td>
+      <td>${escapeHtml(r.timeline || "—")}</td>
+    </tr>`
+    )
+    .join("");
+  const majorRows = (data.majorIntegrations || [])
+    .map(
+      (r) => `<tr>
+      <td class="tech-dash-name">${escapeHtml(r.company || "—")}</td>
+      <td>${escapeHtml(r.touchPoint || "—")}</td>
+      <td>${escapeHtml(r.owner || "—")}</td>
+      <td>${statusChip(r.status)}</td>
+      <td>${escapeHtml(r.strategicValue || "—")}</td>
+      <td>${escapeHtml(r.weeklyProgress || "—")}</td>
+      <td>${escapeHtml(r.dependency || "—")}</td>
+      <td>${escapeHtml(r.nextStep || "—")}</td>
+      <td>${escapeHtml(r.timeline || "—")}</td>
+    </tr>`
+    )
+    .join("");
+  const keyHtml = (data.statusKey || [])
+    .map((k, i) => {
+      const sep = i ? `<span class="tech-dash-key-sep">·</span>` : "";
+      return `${sep}<span class="tech-status ${escapeHtml(k.id)}">${escapeHtml(k.label)}</span>`;
+    })
+    .join("");
+
+  root.innerHTML = `
+    <div class="tech-dash-toolbar">
+      <button type="button" class="btn btn-secondary" id="refreshIntegrationsBtn">Refresh</button>
+    </div>
+    <header class="tech-dash-header">
+      <div>
+        <span class="tech-dash-tag">${escapeHtml(data.tag || "TECHNOLOGY DASHBOARD")}</span>
+        <h2 class="tech-dash-title">${escapeHtml(data.title || "Integrations")}</h2>
+        <p class="tech-dash-sub">Week ending ${escapeHtml(data.weekEndingLabel || data.weekEnding || "—")} · ${escapeHtml(data.subtitle || "status, dependencies and go-live timelines")}</p>
+      </div>
+      <div class="tech-dash-live">
+        <span class="tech-dash-live-label">Integrations live</span>
+        <span class="tech-dash-live-value">${escapeHtml(String(live.live))} of ${escapeHtml(String(live.total))}</span>
+        <span class="tech-dash-live-meta">${escapeHtml(String(data.addedThisWeek ?? 0))} added this week</span>
+      </div>
+    </header>
+    <p class="tech-dash-summary">${escapeHtml(data.summary || "")}</p>
+    <div class="tech-dash-scorecard" role="list">
+      <div class="tech-dash-kpi" role="listitem"><span class="tech-dash-kpi-label">Total integrations</span><span class="tech-dash-kpi-value">${sc.total ?? 0}</span></div>
+      <div class="tech-dash-kpi" role="listitem"><span class="tech-dash-kpi-label">Completed</span><span class="tech-dash-kpi-value">${sc.completed ?? 0}</span></div>
+      <div class="tech-dash-kpi" role="listitem"><span class="tech-dash-kpi-label">In progress</span><span class="tech-dash-kpi-value">${sc.inProgress ?? 0}</span></div>
+      <div class="tech-dash-kpi" role="listitem"><span class="tech-dash-kpi-label">At risk / blocked</span><span class="tech-dash-kpi-value is-risk">${sc.atRisk ?? 0}</span></div>
+      <div class="tech-dash-kpi" role="listitem"><span class="tech-dash-kpi-label">Go-live in next 2 weeks</span><span class="tech-dash-kpi-value">${sc.goLiveNext2Weeks ?? 0}</span></div>
+    </div>
+    <h3 class="tech-dash-section-title">Other integrations</h3>
+    <div class="tech-dash-table-wrap">
+      <table class="tech-dash-table">
+        <thead>
+          <tr>
+            <th>Integration</th><th>Owner</th><th>Status</th><th>Weekly progress</th><th>Dependency</th><th>Next step</th><th>Timeline</th>
+          </tr>
+        </thead>
+        <tbody>${otherRows || `<tr><td colspan="7">No rows</td></tr>`}</tbody>
+      </table>
+    </div>
+    <h3 class="tech-dash-section-title">Major integrations</h3>
+    <div class="tech-dash-table-wrap">
+      <table class="tech-dash-table">
+        <thead>
+          <tr>
+            <th>Company</th><th>Touch point</th><th>Owner</th><th>Status</th><th>Strategic value</th><th>Weekly progress</th><th>Dependency</th><th>Next step</th><th>Timeline</th>
+          </tr>
+        </thead>
+        <tbody>${majorRows || `<tr><td colspan="9">No rows</td></tr>`}</tbody>
+      </table>
+    </div>
+    <footer class="tech-dash-foot">
+      <div class="tech-dash-key"><span>Status key:</span> ${keyHtml}</div>
+      <div class="tech-dash-brand">${escapeHtml(data.footer || "One Source · Weekly Performance · Internal")}</div>
+    </footer>`;
+
+  $("refreshIntegrationsBtn")?.addEventListener("click", () => {
+    loadIntegrations({ force: true }).catch((err) => toast(err.message, true));
+  });
+}
+
+async function loadIntegrations({ force = false } = {}) {
+  const root = $("integrationsDash");
+  if (!root) return;
+  if (!force && integrationsCache) {
+    renderIntegrationsDash(integrationsCache);
+    return;
+  }
+  root.innerHTML = `<div class="tech-dash-loading">Loading integrations…</div>`;
+  const data = await fetchJson("/api/admin/integrations");
+  integrationsCache = data;
+  renderIntegrationsDash(data);
+}
+
 function renderSettings() {
   const links = $("settingsLinks");
   if (links) {
@@ -3283,6 +3410,7 @@ function renderSettings() {
       </p>
       <p style="margin:0 0 0.75rem"><strong>Storefront</strong><br><a href="${SHOP}" target="_blank" rel="noopener">${SHOP}</a></p>
       <p style="margin:0 0 0.75rem"><strong>Admin API</strong><br><code>${location.origin}/api</code></p>
+      <p style="margin:0 0 0.75rem"><strong>Integrations dashboard</strong><br><a href="/admin/integrations">/admin/integrations</a></p>
       <p style="margin:0"><strong>Uploads</strong><br><code>${location.origin}/uploads/</code></p>`;
   }
   const setup = $("setupChecklist");
@@ -3387,7 +3515,7 @@ function switchView(name) {
   });
   $("pageTitle").textContent = viewTitles[name] || name;
   updatePageHeader();
-  const hideAdd = ["orders", "customers", "analytics", "settings", "catalog", "kitchen-collage"].includes(name);
+  const hideAdd = ["orders", "customers", "analytics", "settings", "integrations", "catalog", "kitchen-collage", "medconnect"].includes(name);
   $("addProductBtn").style.display = hideAdd ? "none" : "";
   const addBtn = $("addProductBtn");
   if (addBtn) {
@@ -3404,6 +3532,7 @@ function switchView(name) {
               : addProductBtnDefaultHtml;
   }
   $("exportCsvBtn").style.display = name === "products" ? "" : "none";
+  if (name === "medconnect") loadMedConnectOnboarding().catch((err) => toast(err.message, true));
   if (name === "orders") loadOrders();
   if (name === "support") loadSupportThreads().catch((err) => toast(err.message, true));
   if (name === "packaging") loadPackaging().then(() => renderPackaging());
@@ -3412,6 +3541,21 @@ function switchView(name) {
   }
   if (name === "kitchen-collage") {
     loadKitchenCollage().catch((err) => toast(err.message, true));
+  }
+  if (name === "integrations") {
+    loadIntegrations().catch((err) => {
+      const root = $("integrationsDash");
+      if (root) root.innerHTML = `<div class="tech-dash-error">${escapeHtml(err.message || "Failed to load")}</div>`;
+      toast(err.message, true);
+    });
+  }
+  // Keep a shareable System URL for the integrations dashboard.
+  if (name === "integrations") {
+    if (location.pathname !== "/admin/integrations" && location.pathname !== "/admin/integrations/") {
+      history.replaceState(null, "", "/admin/integrations");
+    }
+  } else if (location.pathname.startsWith("/admin/integrations")) {
+    history.replaceState(null, "", "/admin");
   }
   if (name === "sidebar") return;
   document.getElementById("sidebar")?.classList.remove("open");
@@ -3790,6 +3934,8 @@ $("globalSearch")?.addEventListener("keydown", (e) => {
       switchView("orders");
       $("searchOrders").value = q.replace("#", "");
       renderOrdersTable();
+    } else if (q.includes("medconnect") || q.includes("clinician") || q.includes("pharmacy")) {
+      switchView("medconnect");
     } else if (q.includes("supplier") || q.includes("seller")) {
       switchView("suppliers");
       $("searchSuppliers").value = q;
@@ -4432,6 +4578,10 @@ document.addEventListener("keydown", (e) => {
     window.location.replace(SHOP);
   });
   document.body.append(logout);
+  const pathView = location.pathname.replace(/\/+$/, "");
+  if (pathView === "/admin/integrations") {
+    switchView("integrations");
+  }
   try {
     await loadCategories().catch(() => {
       showError(
@@ -4508,4 +4658,127 @@ async function loadSupportThreads() {
 
 $("refreshSupportThreads")?.addEventListener("click", () => {
   loadSupportThreads().catch((err) => toast(err.message, true));
+});
+
+function medconnectStatusBadge(status) {
+  const certified = status === "certified";
+  const cls = certified ? "badge-ok" : status === "revoked" ? "badge-out" : "badge-low";
+  return `<span class="badge ${cls}">${escapeHtml(status || "pending")}</span>`;
+}
+
+function medconnectCertButton(kind, id, status) {
+  const next = status === "certified" ? "revoked" : "certified";
+  const label = status === "certified" ? "Revoke" : "Certify";
+  return `<button type="button" class="btn btn-secondary btn-sm" data-medconnect-cert="${kind}" data-id="${escapeHtml(id)}" data-status="${next}">${label}</button>`;
+}
+
+async function loadMedConnectOnboarding() {
+  const [clinicians, pharmacies] = await Promise.all([
+    fetchJson("/api/medconnect/onboarding/clinicians"),
+    fetchJson("/api/medconnect/onboarding/pharmacies"),
+  ]);
+  const clinicianRows = $("medconnectClinicianRows");
+  const pharmacyRows = $("medconnectPharmacyRows");
+  if (clinicianRows) {
+    const rows = clinicians.clinicians || [];
+    clinicianRows.innerHTML = rows.length
+      ? rows
+          .map(
+            (row) => `<tr>
+              <td>${escapeHtml(row.full_name)}</td>
+              <td>${escapeHtml(row.phone)}</td>
+              <td class="mono">${escapeHtml(row.licence_number)}</td>
+              <td>${medconnectStatusBadge(row.status)}</td>
+              <td>${medconnectCertButton("clinicians", row.id, row.status)}</td>
+            </tr>`
+          )
+          .join("")
+      : `<tr><td colspan="5">No clinicians yet. Add one, then certify them.</td></tr>`;
+  }
+  if (pharmacyRows) {
+    const rows = pharmacies.pharmacies || [];
+    pharmacyRows.innerHTML = rows.length
+      ? rows
+          .map(
+            (row) => `<tr>
+              <td>${escapeHtml(row.name)}</td>
+              <td>${escapeHtml(row.address_line)}</td>
+              <td class="mono">${Number(row.latitude).toFixed(5)}, ${Number(row.longitude).toFixed(5)}</td>
+              <td>${medconnectStatusBadge(row.status)}</td>
+              <td>${medconnectCertButton("pharmacies", row.id, row.status)}</td>
+            </tr>`
+          )
+          .join("")
+      : `<tr><td colspan="5">No pharmacies yet. Add one with a location, then certify it.</td></tr>`;
+  }
+}
+
+$("medconnectClinicianForm")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    await fetchJson("/api/medconnect/onboarding/clinicians", {
+      method: "POST",
+      body: JSON.stringify({
+        fullName: $("medconnectClinicianName").value,
+        phone: $("medconnectClinicianPhone").value,
+        licenceNumber: $("medconnectClinicianLicence").value,
+      }),
+    });
+    event.target.reset();
+    toast("Clinician added. Certify them before they can prescribe.");
+    await loadMedConnectOnboarding();
+  } catch (error) {
+    toast(error.message, true);
+  }
+});
+
+$("medconnectPharmacyForm")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    await fetchJson("/api/medconnect/onboarding/pharmacies", {
+      method: "POST",
+      body: JSON.stringify({
+        name: $("medconnectPharmacyName").value,
+        licenceNumber: $("medconnectPharmacyLicence").value,
+        addressLine: $("medconnectPharmacyAddress").value,
+        latitude: $("medconnectPharmacyLat").value,
+        longitude: $("medconnectPharmacyLng").value,
+      }),
+    });
+    event.target.reset();
+    toast("Pharmacy added. Certify it before location can find it.");
+    await loadMedConnectOnboarding();
+  } catch (error) {
+    toast(error.message, true);
+  }
+});
+
+$("medconnectUseLocation")?.addEventListener("click", () => {
+  if (!navigator.geolocation) {
+    toast("This browser cannot read a location.", true);
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      $("medconnectPharmacyLat").value = position.coords.latitude.toFixed(6);
+      $("medconnectPharmacyLng").value = position.coords.longitude.toFixed(6);
+      toast("Location set. Save the pharmacy, then certify it.");
+    },
+    () => toast("Location was not allowed. Enter the coordinates.", true),
+    { enableHighAccuracy: true, timeout: 12000 }
+  );
+});
+
+document.addEventListener("click", async (event) => {
+  const button = event.target.closest("[data-medconnect-cert]");
+  if (!button) return;
+  try {
+    await fetchJson(`/api/medconnect/onboarding/${button.dataset.medconnectCert}/${button.dataset.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: button.dataset.status }),
+    });
+    await loadMedConnectOnboarding();
+  } catch (error) {
+    toast(error.message, true);
+  }
 });

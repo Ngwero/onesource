@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { PharmacyHero } from "../components/pharmacy/PharmacyHero";
 import { PageContainer } from "../components/PageContainer";
@@ -32,6 +33,14 @@ export function PharmacyShopPage() {
       </PageContainer>
 
       <PageContainer className="mt-6 sm:mt-8 space-y-7 sm:space-y-9">
+        <Link to="/pharmacy/medconnect" className="medconnect-entry">
+          <span>
+            <span className="medconnect-kicker">{t("pharmacy.medconnect.kicker")}</span>
+            <span className="medconnect-entry-title">{t("pharmacy.medconnect.title")}</span>
+            <span className="medconnect-entry-lede">{t("pharmacy.medconnect.lede")}</span>
+          </span>
+          <span className="medconnect-entry-go">{t("pharmacy.medconnect.cta")} <span aria-hidden="true">→</span></span>
+        </Link>
         <HomeRecentlyViewedRow shop="pharmacy" />
         {offers.length > 0 && (
           <ShopInfiniteHomeRow

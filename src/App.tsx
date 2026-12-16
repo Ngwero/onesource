@@ -27,6 +27,7 @@ import { SharedWishlistPage } from "./pages/SharedWishlistPage";
 import { SellerPage } from "./pages/SellerPage";
 import { HistoryPage } from "./pages/HistoryPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
+import { PesapalReturnPage } from "./pages/PesapalReturnPage";
 import { CheckoutConfirmationPage } from "./pages/CheckoutConfirmationPage";
 import { ExportsPage } from "./pages/ExportsPage";
 import { ExportOrderConfirmationPage } from "./pages/ExportOrderConfirmationPage";
@@ -45,6 +46,7 @@ import { PharmacyCategoriesPage } from "./pages/PharmacyCategoriesPage";
 import { PharmacyAislePage } from "./pages/PharmacyAislePage";
 import { PharmacyProductsPage } from "./pages/PharmacyProductsPage";
 import { PharmacySearchPage } from "./pages/PharmacySearchPage";
+import { MedConnectPage } from "./pages/MedConnectPage";
 import { PrivacyPolicyPage } from "./pages/PrivacyPolicyPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 
@@ -64,6 +66,7 @@ export default function App() {
                   <Route path="product/:id" element={<ProductPage />} />
                   <Route path="cart" element={<CartPage />} />
                   <Route path="checkout" element={<CheckoutPage />} />
+                  <Route path="checkout/pesapal/return" element={<PesapalReturnPage />} />
                   <Route
                     path="checkout/confirmation/:id"
                     element={<CheckoutConfirmationPage />}
@@ -103,6 +106,7 @@ export default function App() {
                   />
                   <Route path="cosmetics/search" element={<CosmeticsSearchPage />} />
                   <Route path="pharmacy" element={<PharmacyShopPage />} />
+                  <Route path="pharmacy/medconnect" element={<MedConnectPage />} />
                   <Route path="pharmacy/categories" element={<PharmacyCategoriesPage />} />
                   <Route path="pharmacy/aisle/:aisleId" element={<PharmacyAislePage />} />
                   <Route path="pharmacy/products" element={<PharmacyProductsPage />} />

@@ -65,7 +65,7 @@ export function ExportOrderConfirmationPage() {
     setError(null);
 
     try {
-      const order = await createOrder({
+      const { order } = await createOrder({
         orderType: "export",
         userId: user?.id,
         email: email.trim(),

@@ -52,6 +52,7 @@ export function parseOrderRequest(body) {
     notes,
     orderType,
     items,
+    paymentMethod,
   } = body ?? {};
 
   const required = [email, fullName, addressLine1, city];
@@ -65,6 +66,10 @@ export function parseOrderRequest(body) {
   }
   if (orderType && !["retail", "export"].includes(orderType)) {
     return { error: "Invalid order type" };
+  }
+  const method = String(paymentMethod ?? "cod").trim().toLowerCase();
+  if (!["cod", "pesapal"].includes(method)) {
+    return { error: "Invalid payment method" };
   }
 
   const lines = [];
@@ -103,6 +108,7 @@ export function parseOrderRequest(body) {
       district: district?.trim() || "Kampala",
       orderType: orderType === "export" ? "export" : "retail",
       notes: notes?.trim() || null,
+      paymentMethod: method,
     },
     lines,
   };

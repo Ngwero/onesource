@@ -53,4 +53,17 @@ export type CreateOrderPayload = {
     unitPrice: number;
     quantity: number;
   }[];
+  paymentMethod?: "cod" | "pesapal";
+};
+
+export type PesapalCheckout = {
+  provider: "pesapal";
+  redirectUrl: string;
+  trackingId: string;
+  merchantReference: string;
+};
+
+export type CreatedOrder = {
+  order: Order;
+  payment?: PesapalCheckout;
 };

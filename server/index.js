@@ -32,6 +32,8 @@ import pushRouter from "./routes/push.js";
 import subscriptionsRouter from "./routes/subscriptions.js";
 import internalRouter from "./routes/internal.js";
 import sellersRouter from "./routes/sellers.js";
+import paymentsRouter from "./routes/payments.js";
+import medconnectRouter from "./routes/medconnect.js";
 import { requestIdMiddleware } from "./lib/requestLog.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -120,6 +122,8 @@ app.use("/api/push", pushRouter);
 app.use("/api/subscriptions", subscriptionsRouter);
 app.use("/api/internal", internalRouter);
 app.use("/api/sellers", sellersRouter);
+app.use("/api/payments", paymentsRouter);
+app.use("/api/medconnect", medconnectRouter);
 
 const uploadsDir = path.join(__dirname, "uploads");
 const storageBucket = process.env.SUPABASE_STORAGE_BUCKET?.trim() || "images";
@@ -145,7 +149,7 @@ app.get(/^\/uploads\/(.+)$/, async (req, res) => {
 const adminDir = path.join(__dirname, "public");
 const adminHtml = path.join(adminDir, "admin.html");
 
-app.get(["/admin", "/admin/"], (_req, res) => {
+app.get(["/admin", "/admin/", "/admin/integrations", "/admin/integrations/"], (_req, res) => {
   res.sendFile(adminHtml);
 });
 app.use("/admin", express.static(adminDir));

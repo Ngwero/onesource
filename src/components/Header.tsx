@@ -516,6 +516,12 @@ export function Header() {
                 >
                   {t("kitchen.home.feedOffers")}
                 </Link>
+                <Link
+                  to="/pharmacy/medconnect"
+                  className={chipClass(location.pathname === "/pharmacy/medconnect")}
+                >
+                  {t("pharmacy.medconnect.nav")}
+                </Link>
                 {PHARMACY_AISLES.map((aisle) => (
                   <Link
                     key={aisle.id}

@@ -93,7 +93,11 @@ export function CheckoutConfirmationPage() {
             {paymentMethod && (
               <div className="flex justify-between gap-4">
                 <span className="text-text-muted">{t("checkout.payment")}</span>
-                <span>{t("checkout.payOnDelivery")}</span>
+                <span>
+                  {paymentMethod === "pesapal"
+                    ? t("checkout.pesapal")
+                    : t("checkout.payOnDelivery")}
+                </span>
               </div>
             )}
           </div>

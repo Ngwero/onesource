@@ -1,6 +1,7 @@
 import dns from "dns/promises";
 import { isAnonKeyConfigured } from "../lib/authCredentials.js";
 import { env, getSupabaseConfigErrors, getSmtpConfigErrors, isSupabaseConfigured, isSmtpConfigured, isMailConfigured, getMailTransportLabel } from "../lib/env.js";
+import { pesapalConfig } from "../lib/pesapal.js";
 import { verifySmtpConnection } from "../lib/mail.js";
 
 const missing = getSupabaseConfigErrors();
@@ -66,5 +67,10 @@ if (!isMailConfigured()) {
     process.exit(1);
   }
 }
+
+const pesapal = pesapalConfig();
+console.log(
+  `\nPesapal: ${pesapal.enabled ? `configured (${pesapal.mode})` : "not configured — checkout stays cash on delivery"}`
+);
 
 process.exit(0);

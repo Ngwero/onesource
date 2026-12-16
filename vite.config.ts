@@ -7,6 +7,8 @@ export default defineConfig({
   server: {
     port: 5174,
     strictPort: true,
+    // Pesapal rejects localhost. ngrok's public host must be allowed through.
+    allowedHosts: true,
     proxy: {
       "/admin": { target: "http://localhost:3001", changeOrigin: true, xfwd: true },
       "/api": {

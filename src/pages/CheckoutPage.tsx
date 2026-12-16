@@ -2,17 +2,42 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { PageContainer } from "../components/PageContainer";
+import { BrandLoader } from "../components/BrandLoader";
 import { CartRestoreStatus } from "../components/CartRestoreStatus";
 import { useCart } from "../context/CartContext";
 import { useCurrency } from "../context/CurrencyContext";
 import { useAuth } from "../context/AuthContext";
 import {
   createOrder,
+  fetchPaymentConfig,
   releaseCheckoutReservation,
   reserveCheckoutStock,
 } from "../api/client";
 import { calcOrderTotal } from "../utils/checkout";
 import { getLocalizedProductFields } from "../i18n/useLocalizedProduct";
+
+const PAYMENT_LOGOS = [
+  { src: "/payments/airtel.svg", alt: "Airtel Money" },
+  { src: "/payments/mtn.svg", alt: "MTN Mobile Money" },
+  { src: "/payments/visa.svg", alt: "Visa" },
+  { src: "/payments/mastercard.svg", alt: "Mastercard" },
+  { src: "/payments/amex.svg", alt: "American Express" },
+] as const;
+
+function PaymentMarks() {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3" aria-label="Accepted payment methods">
+      {PAYMENT_LOGOS.map((logo) => (
+        <img
+          key={logo.alt}
+          src={logo.src}
+          alt={logo.alt}
+          className="h-8 w-auto max-w-[7.5rem] object-contain"
+        />
+      ))}
+    </div>
+  );
+}
 
 function newCheckoutKey(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -40,6 +65,8 @@ export function CheckoutPage() {
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [openingPayment, setOpeningPayment] = useState(false);
+  const [pesapalSandbox, setPesapalSandbox] = useState(false);
   const [reservationId, setReservationId] = useState<string | null>(null);
   const [serverTotals, setServerTotals] = useState<{
     subtotal: number;
@@ -50,13 +77,23 @@ export function CheckoutPage() {
   const reservationRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (restoring || restoreError) return;
-    if (items.length === 0) {
-      navigate("/cart", { replace: true });
-      return;
-    }
+    let cancelled = false;
+    fetchPaymentConfig()
+      .then((config) => {
+        if (!cancelled) setPesapalSandbox(config.pesapalMode === "sandbox");
+      })
+      .catch(() => {
+        if (!cancelled) setPesapalSandbox(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  }, [items.length, navigate, profile, user, t, restoring, restoreError]);
+  useEffect(() => {
+    if (restoring || restoreError || openingPayment) return;
+    if (items.length === 0) navigate("/cart", { replace: true });
+  }, [items.length, navigate, openingPayment, restoring, restoreError]);
 
   const basketKey = items
     .map(({ product, quantity }) => `${product.id}:${quantity}`)
@@ -124,8 +161,9 @@ export function CheckoutPage() {
     setError(null);
     setSubmitting(true);
 
+    let redirecting = false;
     try {
-      const order = await createOrder({
+      const { payment } = await createOrder({
         userId: user?.id,
         email: email.trim(),
         fullName: fullName.trim(),
@@ -137,6 +175,7 @@ export function CheckoutPage() {
         notes: notes.trim() || undefined,
         reservationId: reservationId || undefined,
         idempotencyKey: idempotencyKeyRef.current,
+        paymentMethod: "pesapal",
         subtotal: displaySubtotal,
         deliveryFee: displayDelivery,
         total: displayTotal,
@@ -152,13 +191,16 @@ export function CheckoutPage() {
         }),
       });
 
-      reservationRef.current = null;
-      setReservationId(null);
-      clearCart();
-      navigate(`/checkout/confirmation/${order.id}`, {
-        replace: true,
-        state: { paymentMethod: "cod" },
-      });
+      if (payment?.redirectUrl) {
+        redirecting = true;
+        reservationRef.current = null;
+        setReservationId(null);
+        setOpeningPayment(true);
+        clearCart();
+        window.location.assign(payment.redirectUrl);
+        return;
+      }
+      setError(t("checkout.placeOrderFailed"));
     } catch (err) {
       // Keep the same idempotency key so a network retry cannot double-create.
       const raw = err instanceof Error ? err.message : "";
@@ -169,9 +211,18 @@ export function CheckoutPage() {
         looksTechnical || !raw.trim() ? t("checkout.placeOrderFailed") : raw.trim()
       );
     } finally {
-      setSubmitting(false);
+      if (!redirecting) setSubmitting(false);
     }
   };
+
+  if (openingPayment) {
+    return (
+      <PageContainer className="py-16 flex flex-col items-center gap-4 text-center">
+        <BrandLoader size={72} label={t("checkout.openingPesapal")} />
+        <p className="text-lg font-semibold text-text">{t("checkout.openingPesapal")}</p>
+      </PageContainer>
+    );
+  }
 
   if (restoring || restoreError) return <CartRestoreStatus />;
   if (items.length === 0) return null;
@@ -230,11 +281,12 @@ export function CheckoutPage() {
               </div>
               <div>
                 <label className="block text-sm font-semibold mb-1.5" htmlFor="co-phone">
-                  {t("checkout.phone")}
+                  {t("checkout.phone")} *
                 </label>
                 <input
                   id="co-phone"
                   type="tel"
+                  required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder={t("checkout.phonePlaceholder")}
@@ -304,15 +356,10 @@ export function CheckoutPage() {
 
           <section className="card p-5 sm:p-6">
             <h2 className="text-lg font-bold text-text mb-4">{t("checkout.payment")}</h2>
-            <div className="flex items-start gap-3 p-4 rounded-xl border border-accent bg-accent-light/40">
-              <span className="mt-0.5 text-accent" aria-hidden>
-                ✓
-              </span>
-              <div>
-                <p className="font-semibold text-sm">{t("checkout.payOnDelivery")}</p>
-                <p className="text-xs text-text-muted mt-1">{t("checkout.payOnDeliveryHint")}</p>
-              </div>
-            </div>
+            <PaymentMarks />
+            {pesapalSandbox && (
+              <p className="mt-4 text-sm text-text-muted leading-relaxed">{t("checkout.pesapalSandbox")}</p>
+            )}
           </section>
         </div>
 
@@ -362,7 +409,7 @@ export function CheckoutPage() {
               disabled={submitting}
               className="btn-primary w-full mt-6 min-h-[48px] disabled:opacity-50"
             >
-              {submitting ? t("checkout.placingOrder") : t("checkout.placeOrder")}
+              {submitting ? t("checkout.openingPesapal") : t("checkout.payWithPesapal")}
             </button>
             <Link to="/cart" className="block text-center text-sm text-accent mt-3 hover:underline">
               {t("checkout.backToCart")}

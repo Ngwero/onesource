@@ -47,6 +47,9 @@ export function orderRequestFingerprint({ contact, lines }) {
     district: contact.district ?? null,
     notes: contact.notes ?? null,
     orderType: contact.orderType ?? "retail",
+    ...(contact.paymentMethod && contact.paymentMethod !== "cod"
+      ? { paymentMethod: contact.paymentMethod }
+      : {}),
     items: [...lines]
       .map((line) => ({
         productId: line.productId,

@@ -29,10 +29,17 @@ test('anonymous catalogue browsing and guest checkout remain public', async () =
   const result = await request('/orders', null, 'POST');
   assert.equal(result.status, 200);
   assert.equal((await result.json()).user, null);
+  assert.equal((await request('/orders/reserve', null, 'POST')).status, 200);
+  assert.equal((await request('/orders/reserve/hold-1', null, 'DELETE')).status, 200);
+  assert.equal((await request('/payments/pesapal/ipn', null, 'POST')).status, 200);
+  assert.equal((await request('/payments/config')).status, 200);
+  assert.equal((await request('/medconnect/requests', null, 'POST')).status, 200);
+  assert.equal((await request('/medconnect/clinicians')).status, 200);
+  assert.equal((await request('/medconnect/pharmacies/nearby')).status, 200);
 });
 
 test('admin reads, previews and every catalogue mutation reject anonymous users', async () => {
-  for (const [path, method] of [['/admin/products','GET'], ['/products?admin=true','GET'], ['/orders?admin=true','GET'], ['/suppliers','GET'], ['/packaging','GET'], ['/products','POST'], ['/products/one','PUT'], ['/products/one','DELETE'], ['/products/one/stock','PATCH'], ['/categories/one','PATCH'], ['/upload/image','POST'], ['/hero/slides','POST'], ['/kitchen/collage','PUT'], ['/notifications','POST'], ['/orders/one','PATCH']]) {
+  for (const [path, method] of [['/admin/products','GET'], ['/products?admin=true','GET'], ['/orders?admin=true','GET'], ['/suppliers','GET'], ['/packaging','GET'], ['/medconnect/onboarding/clinicians','GET'], ['/medconnect/onboarding/pharmacies','POST'], ['/products','POST'], ['/products/one','PUT'], ['/products/one','DELETE'], ['/products/one/stock','PATCH'], ['/categories/one','PATCH'], ['/upload/image','POST'], ['/hero/slides','POST'], ['/kitchen/collage','PUT'], ['/notifications','POST'], ['/orders/one','PATCH']]) {
     assert.equal((await request(path, null, method)).status, 401, `${method} ${path}`);
     assert.equal((await request(path, 'customer', method)).status, 403, `${method} ${path}`);
     assert.equal((await request(path, 'admin', method)).status, 200, `${method} ${path}`);

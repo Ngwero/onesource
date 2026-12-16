@@ -64,7 +64,10 @@ export function createAuthorization({ getClient = requireSupabase, adminIds } = 
   async function guard(req, res, next) {
     const path = req.path.toLowerCase().replace(/\/+$/, '') || '/';
     const read = ['GET', 'HEAD', 'OPTIONS'].includes(req.method);
-    const admin = /^\/(admin|packaging|suppliers)(\/|$)/.test(path) || req.query.admin === 'true';
+    const admin =
+      /^\/(admin|packaging|suppliers)(\/|$)/.test(path) ||
+      /^\/medconnect\/onboarding(\/|$)/.test(path) ||
+      req.query.admin === 'true';
     const orders = /^\/orders(\/|$)/.test(path);
     const publicAuth = /^\/auth(\/|$)/.test(path);
     const internalCron = /^\/internal(\/|$)/.test(path);
@@ -102,7 +105,19 @@ export function createAuthorization({ getClient = requireSupabase, adminIds } = 
       (path === '/cart/suggestions' || path === '/cart/upsell/suggestions') &&
       req.method === 'POST';
 
+    // Guests hold stock while they fill in checkout, then release it if they leave.
+    const guestCheckoutHold =
+      (req.method === 'POST' && path === '/orders/reserve') ||
+      (req.method === 'DELETE' && /^\/orders\/reserve\/[^/]+$/.test(path));
+
+    const guestMedConnect = req.method === 'POST' && path === '/medconnect/requests';
+
     if (internalCron) {
+      return next();
+    }
+
+    // Pesapal calls this server-to-server. Status and config are public reads.
+    if (path === '/payments/pesapal/ipn') {
       return next();
     }
 
@@ -111,6 +126,8 @@ export function createAuthorization({ getClient = requireSupabase, adminIds } = 
       (!read &&
         !publicAuth &&
         !(path === '/orders' && req.method === 'POST') &&
+        !guestCheckoutHold &&
+        !guestMedConnect &&
         !shopperProductWrite &&
         !shopperFeature &&
         !shopperOpenWrite)
